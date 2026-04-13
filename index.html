@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Handoo - Simulador de Rentabilidad 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --primary: #0ea5e9;
+            --secondary: #10b981;
+            --dark: #0f172a;
+        }
+        body { background-color: #f8fafc; font-family: 'Inter', sans-serif; }
+        .card { background: white; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-slate-800">Handoo: Calculadora de Rentabilidad</h1>
+            <p class="text-slate-500">Optimizado para Meta Cloud API & Gemini 2.0 Flash</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="card p-6">
+                <h2 class="text-xl font-semibold mb-6 text-slate-700 border-b pb-2">Variables del Proyecto</h2>
+                
+                <div class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-2">Ingreso Mensual del Hospital (COP)</label>
+                        <input type="number" id="ingresoCop" value="2000000" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-sky-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-2">Volumen de Pacientes / Mes</label>
+                        <input type="range" id="volumen" min="1000" max="30000" step="1000" value="10000" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-xs text-slate-500 mt-2">
+                            <span>1,000</span>
+                            <span id="volValue" class="font-bold text-sky-600 text-lg">10,000</span>
+                            <span>30,000</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-2">% Recordatorios Salientes (Costo Meta)</label>
+                        <input type="range" id="proactivos" min="0" max="100" step="5" value="15" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-xs text-slate-500 mt-2">
+                            <span>0% (Solo Soporte)</span>
+                            <span id="proValue" class="font-bold text-sky-600">15%</span>
+                            <span>100%</span>
+                        </div>
+                    </div>
+
+                    <div class="p-4 bg-sky-50 rounded-lg border border-sky-100">
+                        <p class="text-xs text-sky-700"><strong>Nota Técnica:</strong> El 85% de las interacciones (entrantes) tienen <strong>Costo $0</strong> en Meta Cloud API según las políticas de 2025 para conversaciones de servicio.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card p-6 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold mb-6 text-slate-700 border-b pb-2">Análisis de Margen</h2>
+                    
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-500">Costo Mensual Meta:</span>
+                            <span id="costoMeta" class="font-mono font-bold text-red-500">$0.00 USD</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-500">Costo IA (Gemini 2.0):</span>
+                            <span id="costoIA" class="font-mono font-bold text-red-500">$0.00 USD</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-500">Infraestructura (Docker):</span>
+                            <span id="costoInfra" class="font-mono font-bold text-red-500">$45.00 USD</span>
+                        </div>
+                        <div class="pt-4 border-t flex justify-between items-center">
+                            <span class="text-lg font-bold">Ganancia Neta (Est.):</span>
+                            <span id="gananciaNeta" class="text-2xl font-bold text-emerald-600">$0.00 USD</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-8">
+                    <div class="relative pt-1">
+                        <div class="flex mb-2 items-center justify-between">
+                            <div>
+                                <span class="text-xs font-semibold inline-block py-1 px-2 uppercase rounded-full text-emerald-600 bg-emerald-200">
+                                    Margen de Utilidad
+                                </span>
+                            </div>
+                            <div class="text-right">
+                                <span id="margenPorcentaje" class="text-xs font-semibold inline-block text-emerald-600">
+                                    0%
+                                </span>
+                            </div>
+                        </div>
+                        <div class="overflow-hidden h-4 mb-4 text-xs flex rounded bg-emerald-100">
+                            <div id="margenBar" style="width:0%" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-emerald-500 transition-all duration-500"></div>
+                        </div>
+                    </div>
+                    <p id="statusMsg" class="text-center font-bold text-emerald-600 animate-pulse"></p>
+                </div>
+            </div>
+        </div>
+        
+        <footer class="mt-8 text-center text-slate-400 text-sm">
+            Handoo AI Architecture - Propiedad de Miguel Ángel Riveros Mejía
+        </footer>
+    </div>
+
+    <script>
+        const TRM = 4100;
+        
+        function actualizar() {
+            const ingresoCop = parseFloat(document.getElementById('ingresoCop').value);
+            const vol = parseInt(document.getElementById('volumen').value);
+            const pctPro = parseInt(document.getElementById('proactivos').value) / 100;
+            
+            document.getElementById('volValue').textContent = vol.toLocaleString();
+            document.getElementById('proValue').textContent = (pctPro * 100) + '%';
+
+            // CÁLCULOS 2026
+            // Meta: Entrantes $0. Salientes (Utility) ~$0.008 USD en Colombia
+            const costoMeta = vol * pctPro * 0.008;
+            
+            // IA: Gemini 2.0 Flash es extremadamente barato
+            const costoIA = vol * 0.00045; 
+            
+            const costoInfra = 45; // Railway + Postgres + Redis
+            const costoTotalUSD = costoMeta + costoIA + costoInfra;
+            
+            const ingresoUSD = ingresoCop / TRM;
+            const gananciaUSD = ingresoUSD - costoTotalUSD;
+            const margen = (gananciaUSD / ingresoUSD) * 100;
+
+            // UI
+            document.getElementById('costoMeta').textContent = `$${costoMeta.toFixed(2)} USD`;
+            document.getElementById('costoIA').textContent = `$${costoIA.toFixed(2)} USD`;
+            document.getElementById('gananciaNeta').textContent = `$${gananciaUSD.toFixed(2)} USD`;
+            document.getElementById('margenPorcentaje').textContent = `${margen.toFixed(1)}%`;
+            document.getElementById('margenBar').style.width = `${margen}%`;
+            
+            const status = document.getElementById('statusMsg');
+            if (margen > 70) {
+                status.textContent = "PROYECTO ALTAMENTE RENTABLE";
+                status.className = "text-center font-bold text-emerald-600";
+            } else if (margen > 40) {
+                status.textContent = "RENTABILIDAD SÓLIDA";
+                status.className = "text-center font-bold text-sky-600";
+            } else {
+                status.textContent = "REVISAR ESTRATEGIA DE COSTOS";
+                status.className = "text-center font-bold text-amber-600";
+            }
+        }
+
+        document.querySelectorAll('input').forEach(input => {
+            input.addEventListener('input', actualizar);
+        });
+
+        actualizar();
+    </script>
+</body>
+</html>
